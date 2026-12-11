@@ -104,6 +104,16 @@
       gap: 8px; flex-wrap: wrap;
     }
     .bar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .net-tabs {
+      display: inline-flex; padding: 3px; border-radius: 9px;
+      background: var(--content); border: 1px solid var(--border); gap: 3px;
+    }
+    .net-btn {
+      padding: 5px 10px; border-radius: 6px; border: none;
+      font-size: 12px; font-weight: 800; background: transparent; color: var(--muted);
+      transition: all 0.15s;
+    }
+    .net-btn.active { background: #0284c7; color: #fff; }
     .stage-steps-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .stage-btn {
       padding: 5px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
@@ -289,7 +299,7 @@
             <h1>正八面體與對偶魔法 3D 摺紙互動學習器</h1>
             <span class="badge">UNIT 06・經典混搭純平面版</span>
           </div>
-          <div class="subtitle">4 張風琴長條自鎖純平面正八面體（4.33 cm 同邊長）× 對偶變形 × 二面角互補 × 空間密鋪</div>
+          <div class="subtitle">單張展開圖 3 步立體摺起（附兩款 4.33 cm 展開圖）× 對偶變形 × 二面角互補 × 空間密鋪</div>
         </div>
       </div>
 
@@ -325,7 +335,7 @@
           <canvas id="stageCanvas"></canvas>
 
           <div class="canvas-hud-top">
-            <div class="hud-pill" id="hudStatus">正八面體｜步驟 1 / 4</div>
+            <div class="hud-pill" id="hudStatus">正八面體｜步驟 1 / 3</div>
             <div class="cam-btns">
               <button class="cam-btn" id="camTop">俯視</button>
               <button class="cam-btn" id="camIso">立體</button>
@@ -489,61 +499,55 @@
 
       const state = {
         phase: 'fold',
-        stepIdx: 0,
-        theoryTab: 0,        // 0: Dual Morph/Inscribed, 1: Dihedral 180°, 2: Octet Truss (V8=4V4)
+        netType: 'belt',     // 'belt' (Net A) | 'butterfly' (Net B)
+        stepIdx: 1,          // Default directly on Step 2 (3D net folding!) or Step 1 -> let's start at Step 1 (0) or Step 2 (1)? Let's start at Step 0 so student sees flat net, or Step 1 at 100%! Wait: starting at stepIdx: 0 with t: 1 is cleanest!
+        theoryTab: 0,
         t: 1,
         playing: false,
         moviePlaying: false,
         paletteIdx: 0,
-        yaw: -0.48,
-        pitch: 0.52,
+        yaw: -0.42,
+        pitch: 0.48,
         zoom: 1.0,
-        targetYaw: -0.48,
-        targetPitch: 0.52,
+        targetYaw: -0.42,
+        targetPitch: 0.48,
         // Lab 1 Dual mode
-        dualMode: 'morph',   // 'morph' | 'inscribed'
+        dualMode: 'morph',
         showDualLines: true,
         // Lab 2 Dihedral mode
-        dihedralView: 'pair', // 'pair' | 'oct' | 'tet'
+        dihedralView: 'pair',
         showCrossSec: true,
         // Lab 3 Octet Truss
         showOuterWire: true,
         showFourTets: true,
         showCenterOct: true
       };
+      state.stepIdx = 0;
 
       const OCT_STEPS = [
         {
-          short: '1. 摺風琴長條',
-          mantra: '對摺四等分 → 一反一正摺成 W 窄長條',
-          title: '步驟 1｜摺成 W 字風琴長條',
-          desc: '取 1 張 15 cm 色紙，先摺出三條水平四等分線，再來回正反摺成「W 字風琴」壓扁成窄長條。',
-          tip: '風琴摺能讓長條「上、下兩邊」同時各有一個口袋，等等四片才能雙向卡緊！',
-          cam: { yaw: -0.32, pitch: 0.72 }
+          short: '1. 認識展開圖',
+          mantra: '一張紙 ＝ 8 個正三角形 ＋ 7 條內部摺線 ＋ 5 片黏貼瓣',
+          title: '步驟 1｜認識正八面體展開圖（可切換兩種造型！）',
+          desc: '沿學習單第 3 頁（斜帶型）或第 4 頁（蝶翼型）的外框剪下一整張展開圖。先用直尺輔助，將 7 條藍色虛線與 5 片黃色邊瓣全部壓出清晰摺痕！',
+          tip: '對偶小彩蛋：正六面體共有 11 種不同展開圖，它的對偶「正八面體」竟然也恰好有 11 種！上方可切換欣賞兩種最經典的造型。',
+          cam: { yaw: 0.0, pitch: 0.22 }
         },
         {
-          short: '2. 摺四個正△',
-          mantra: '左上角對齊中線得 60° → 貼邊連摺四個正△',
-          title: '步驟 2｜壓出 4 個正△（插－面－面－插）',
-          desc: '長條先對摺壓出水平中線；壓住左下角、將左上角摺落至中線定出 60°，再交替貼齊上下邊連摺出 4 個正三角形，多餘尾端往後藏起。',
-          tip: '四格依序為「左插－面 1－面 2－右插」，邊長 4.33 cm 與 UNIT 05 正四面體完全相同！',
-          cam: { yaw: 0.0, pitch: 0.24 }
+          short: '2. 沿 7 條線立體摺起',
+          mantra: '全部 7 條藍色摺線「同方向向上谷摺」就自動合體！',
+          title: '步驟 2｜沿 7 條摺線同向谷摺（3D 即時立起！）',
+          desc: '拖曳下方進度滑桿，親眼看著平面的 8 個正三角形同步向上立體摺起（相鄰兩面二面角恰為 109.5°），原本分開的 5 組外緣邊會自然精準靠攏！',
+          tip: '完全不會摺錯方向：正八面體是凸多面體，展開圖上所有 7 條內部摺線通通「朝同一側向內折」即可！',
+          cam: { yaw: -0.48, pitch: 0.56 }
         },
         {
-          short: '3. 折拱片 ×4',
-          mantra: '三道斜線同向內折 → 重複共做 4 片',
-          title: '步驟 3｜內折成微彎拱片（共摺 4 張）',
-          desc: '沿三道斜線全部朝同方向輕輕內折（面夾角約 109.5°），形成微彎拱片。依樣摺滿 4 張（建議 4 色各 1 張）。',
-          tip: '每片有 2 個面 ＋ 2 片插片 ＋ 2 個口袋，4 片剛好鎖成完整的 8 面正八面體！',
-          cam: { yaw: -0.50, pitch: 0.50 }
-        },
-        {
-          short: '4. 四片環扣完工',
-          mantra: '4 片圍一圈 → 左插進上袋、右插進下袋',
-          title: '步驟 4｜四片環扣鎖緊 → 純平面正八面體完工！',
-          desc: '拖曳進度滑桿看 4 片合圍：每片「左插片」滑進左鄰居上口袋、「右插片」滑進右鄰居下口袋，免膠卡緊即大功告成！',
-          tip: '組裝小撇步：先扣好 3 片（留一面開口方便手指伸入壓平），最後再滑入第 4 片最順手！',
-          cam: { yaw: -0.60, pitch: 0.46 }
+          short: '3. 邊瓣黏合完工',
+          mantra: '5 片黃色邊瓣逐一收進內側黏牢 → 純平面正八面體完工！',
+          title: '步驟 3｜收合 5 片邊瓣封口 → 4.33 cm 正八面體完工！',
+          desc: '在 5 片黃色小瓣上塗抹少量口紅膠或貼上雙面膠，順勢塞入對應內側貼緊，一顆超挺、零誤差的純平面正八面體就誕生了！',
+          tip: '雙單元聯動實測：成品邊長精準為 4.33 cm，現在就能拿出 UNIT 05 的單張正四面體面貼面拼合，現場見證 70.5° + 109.5° = 180° 共面！',
+          cam: { yaw: -0.58, pitch: 0.48 }
         }
       ];
 
@@ -718,196 +722,211 @@
       }
 
       /* =======================================================================
-         5. Phase 1: 4-Piece Accordion-Strip Flat Regular Octahedron (Clean 4 Steps)
+         5. Phase 1: Single-Sheet Octahedron Net 3D Folding (Net A Belt & Net B Butterfly)
       ======================================================================= */
+      function buildOctNetTree(type) {
+        // Build exact equilateral triangle lattice (side a = 1.05, height h = a*sqrt(3)/2)
+        const a = 1.05;
+        const h = a * Math.sqrt(3) / 2;
+        const G = (gx, gy) => [gx * a, gy * h, 0];
+
+        // Exact lattice vertices
+        const B0 = G(0, 0), B1 = G(1, 0), B2 = G(2, 0), B3 = G(3, 0);
+        const A0 = G(0.5, 1), A1 = G(1.5, 1), A2 = G(2.5, 1), A3 = G(3.5, 1);
+        const Cbot = G(1.5, -1), CbotL = G(0.5, -1);
+        const Ctop = G(2.0, 2), CtopR = G(3.0, 2);
+
+        // Helper to create an outer trapezoidal glue flap on edge [P, Q] pointing outward from triangle's third vertex R
+        function makeFlap(P, Q, R) {
+          const e = V3.sub(Q, P);
+          const eU = V3.norm(e);
+          const mid = V3.scale(V3.add(P, Q), 0.5);
+          // Outward perpendicular in XY plane (away from R)
+          let out = V3.sub(mid, R);
+          out = V3.sub(out, V3.scale(eU, V3.dot(out, eU)));
+          out = V3.norm(out);
+          const w = a * 0.17;
+          const inset = a * 0.14;
+          return {
+            hinge: [P, Q],
+            pts: [
+              P, Q,
+              V3.add(V3.sub(Q, V3.scale(eU, inset)), V3.scale(out, w)),
+              V3.add(V3.add(P, V3.scale(eU, inset)), V3.scale(out, w))
+            ]
+          };
+        }
+
+        // Tree rooted at T3 (center-bottom-left triangle B1, B2, A1) so folding stays balanced around center!
+        if (type === 'belt') {
+          return [
+            { id: 'T3', parent: null, hinge: null, pts: [B1, B2, A1], label: 'F₃', flaps: [] },
+            { id: 'T2', parent: 'T3', hinge: [B1, A1], pts: [A0, B1, A1], label: 'F₂', flaps: [] },
+            { id: 'T1', parent: 'T2', hinge: [A0, B1], pts: [B0, B1, A0], label: 'F₁', flaps: [makeFlap(B0, A0, B1)] },
+            { id: 'T7', parent: 'T3', hinge: [B1, B2], pts: [B1, Cbot, B2], label: 'F₇', flaps: [makeFlap(B1, Cbot, B2), makeFlap(Cbot, B2, B1)] },
+            { id: 'T4', parent: 'T3', hinge: [B2, A1], pts: [A1, B2, A2], label: 'F₄', flaps: [] },
+            { id: 'T8', parent: 'T4', hinge: [A1, A2], pts: [A1, A2, Ctop], label: 'F₈', flaps: [makeFlap(A1, Ctop, A2), makeFlap(Ctop, A2, A1)] },
+            { id: 'T5', parent: 'T4', hinge: [B2, A2], pts: [B2, B3, A2], label: 'F₅', flaps: [] },
+            { id: 'T6', parent: 'T5', hinge: [B3, A2], pts: [A2, B3, A3], label: 'F₆', flaps: [] }
+          ];
+        } else {
+          // Symmetric Butterfly Net B
+          return [
+            { id: 'T3', parent: null, hinge: null, pts: [B1, B2, A1], label: 'F₃', flaps: [] },
+            { id: 'T2', parent: 'T3', hinge: [B1, A1], pts: [A0, B1, A1], label: 'F₂', flaps: [] },
+            { id: 'T7', parent: 'T3', hinge: [B1, B2], pts: [B1, Cbot, B2], label: 'F₇', flaps: [makeFlap(Cbot, B2, B1)] },
+            { id: 'T1', parent: 'T7', hinge: [B1, Cbot], pts: [CbotL, Cbot, B1], label: 'F₁', flaps: [makeFlap(CbotL, Cbot, B1), makeFlap(CbotL, B1, Cbot)] },
+            { id: 'T4', parent: 'T3', hinge: [B2, A1], pts: [A1, B2, A2], label: 'F₄', flaps: [] },
+            { id: 'T8', parent: 'T4', hinge: [A1, A2], pts: [A1, A2, Ctop], label: 'F₈', flaps: [makeFlap(A1, Ctop, A2)] },
+            { id: 'T6', parent: 'T8', hinge: [A2, Ctop], pts: [Ctop, A2, CtopR], label: 'F₆', flaps: [makeFlap(A2, CtopR, Ctop)] },
+            { id: 'T5', parent: 'T4', hinge: [B2, A2], pts: [B2, B3, A2], label: 'F₅', flaps: [] }
+          ];
+        }
+      }
+
       function buildOctFoldScene(sc) {
         const pal = WASHI_PALETTES[state.paletteIdx];
         const t = easeInOut(state.t);
         const step = state.stepIdx;
-        const sW = 0.78, sL = sW * 4;
-        const x0 = -sL / 2, y0 = -sW / 2;
-        const invSqrt3 = 1 / Math.sqrt(3);
 
+        const nodes = buildOctNetTree(state.netType);
+        const byId = {};
+        nodes.forEach(n => {
+          byId[n.id] = {
+            id: n.id,
+            parent: n.parent,
+            hinge: n.hinge ? n.hinge.map(p => p.slice()) : null,
+            pts: n.pts.map(p => p.slice()),
+            label: n.label,
+            flaps: n.flaps.map(f => ({ hinge: f.hinge.map(p => p.slice()), pts: f.pts.map(p => p.slice()) })),
+            normal: [0, 0, 1],
+            children: []
+          };
+        });
+        nodes.forEach(n => { if (n.parent) byId[n.parent].children.push(n.id); });
+
+        // Fold angle: Step 0 (flat net = 0°); Step 1 (0 -> 70.53° = acos(1/3)); Step 2 (100% closed + flaps tucked!)
+        const targetFold = Math.acos(1 / 3); // 70.5288° -> exact interior dihedral 109.4712°
+        const foldRad = step === 0 ? 0 : (step === 1 ? t * targetFold : targetFold);
+        const flapFoldRad = step === 0
+          ? t * 0.35 // gentle crease preview on Step 1
+          : (step === 1 ? 0.35 + t * (targetFold - 0.35) : targetFold * (1 + 0.15 * t));
+
+        // Recursively transform a subtree around hinge (A -> B) by angle rad
+        function rotateSubtree(nodeId, A, U, rad) {
+          const nd = byId[nodeId];
+          const R = p => rotateAroundAxis(p, A, U, rad);
+          nd.pts = nd.pts.map(R);
+          if (nd.hinge) nd.hinge = nd.hinge.map(R);
+          nd.flaps.forEach(f => {
+            f.hinge = f.hinge.map(R);
+            f.pts = f.pts.map(R);
+          });
+          // Update face inward normal by rotating around origin
+          nd.normal = V3.norm(rotateAroundAxis(nd.normal, [0, 0, 0], U, rad));
+          nd.children.forEach(cid => rotateSubtree(cid, A, U, rad));
+        }
+
+        // Fold in pre-order (parent before children -> exact rigid-body kinematics!)
+        function foldPreOrder(nodeId) {
+          const nd = byId[nodeId];
+          nd.children.forEach(cid => {
+            const ch = byId[cid];
+            if (foldRad > 0.0001) {
+              const A = ch.hinge[0], B = ch.hinge[1];
+              let U = V3.norm(V3.sub(B, A));
+              // Find centroid of child to test orientation against parent's inward normal
+              const chCen = V3.scale(V3.add(V3.add(ch.pts[0], ch.pts[1]), ch.pts[2]), 1 / 3);
+              if (V3.dot(V3.cross(U, V3.sub(chCen, A)), nd.normal) < 0) U = V3.scale(U, -1);
+              rotateSubtree(cid, A, U, foldRad);
+            }
+            foldPreOrder(cid);
+          });
+        }
+        foldPreOrder('T3');
+
+        // Also fold each face's own yellow glue flaps inward toward nd.normal
+        Object.values(byId).forEach(nd => {
+          nd.flaps.forEach(f => {
+            const A = f.hinge[0], B = f.hinge[1];
+            let U = V3.norm(V3.sub(B, A));
+            const fCen = V3.scale(V3.add(f.pts[2], f.pts[3]), 0.5);
+            if (V3.dot(V3.cross(U, V3.sub(fCen, A)), nd.normal) < 0) U = V3.scale(U, -1);
+            f.pts = f.pts.map(p => rotateAroundAxis(p, A, U, flapFoldRad));
+          });
+        });
+
+        // Compute bounding centroid of all 8 faces so the folding net stays smoothly centered in canvas!
+        let sum = [0, 0, 0], cnt = 0;
+        Object.values(byId).forEach(nd => {
+          nd.pts.forEach(p => { sum = V3.add(sum, p); cnt++; });
+        });
+        const cen = V3.scale(sum, 1 / cnt);
+        const C = p => V3.sub(p, cen);
+
+        // Distinct subtle tonal variation across the 8 faces for crystal-clear 3D depth
+        const faceShadeFactors = [1.0, 0.93, 1.05, 0.96, 1.02, 0.90, 0.98, 1.06];
+        const allNodes = Object.values(byId);
+
+        allNodes.forEach((nd, idx) => {
+          const baseCol = shadeHex(pal.back, faceShadeFactors[idx % faceShadeFactors.length]);
+          sc.addPoly(nd.pts.map(C), {
+            doubleSided: true,
+            frontColor: pal.front,
+            backColor: baseCol,
+            stroke: 'rgba(15,23,42,0.72)',
+            lineWidth: 1.75
+          });
+
+          // Draw internal valley fold crease line along parent hinge
+          if (nd.hinge) {
+            const hA = C(nd.hinge[0]), hB = C(nd.hinge[1]);
+            sc.addLine(hA, hB, {
+              color: '#2563eb',
+              dash: step === 2 ? null : [6, 4],
+              width: step === 2 ? 1.8 : 2.5,
+              zBias: 0.025
+            });
+          }
+
+          // Draw glue flaps (fade cleanly inside on Step 3 once sealed!)
+          const flapAlpha = step === 2 ? Math.max(0, 1 - t * 1.15) : 0.92;
+          if (flapAlpha > 0.04) {
+            nd.flaps.forEach(f => {
+              sc.addPoly(f.pts.map(C), {
+                doubleSided: true,
+                frontColor: '#fef3c7',
+                backColor: '#f59e0b',
+                alpha: flapAlpha,
+                stroke: '#b45309',
+                lineWidth: 1.3,
+                zBias: step === 2 ? -0.02 : 0.005
+              });
+            });
+          }
+
+          // Face labels (only on flat Step 1 so Step 2 & 3 stay clean & uncluttered!)
+          if (step === 0) {
+            const fc = C(V3.scale(V3.add(V3.add(nd.pts[0], nd.pts[1]), nd.pts[2]), 1 / 3));
+            sc.addLabel([fc[0], fc[1], fc[2] + 0.04], nd.label, {
+              color: '#0f766e', bg: 'rgba(255,255,255,0.86)', size: 11.5
+            });
+          }
+        });
+
+        // Step 1 caption / Step 2 dihedral badge / Step 3 6-vertex highlights!
         if (step === 0) {
-          // Step 1: Accordion W-pleat into 1:4 double-pocket strip
-          const bH = 0.62, xL = -1.25, xR = 1.25;
-          const theta = t * (Math.PI * 0.465);
-          const dy = bH * Math.cos(theta);
-          const dz = bH * Math.sin(theta);
-
-          const prof = [
-            [-2 * dy, -dz * 0.5],
-            [-1 * dy,  dz * 0.5],
-            [ 0,      -dz * 0.5],
-            [ 1 * dy,  dz * 0.5],
-            [ 2 * dy, -dz * 0.5]
-          ];
-          for (let i = 0; i < 4; i++) {
-            const pA = prof[i], pB = prof[i + 1];
-            const quad = [
-              [xL, pA[0], pA[1]], [xR, pA[0], pA[1]],
-              [xR, pB[0], pB[1]], [xL, pB[0], pB[1]]
-            ];
-            sc.addPoly(quad, {
-              doubleSided: true,
-              frontColor: i % 2 === 0 ? pal.back : shadeHex(pal.back, 0.92),
-              backColor: pal.front,
-              stroke: 'rgba(15,23,42,0.55)',
-              lineWidth: 1.5
-            });
-          }
-          sc.addLine([xL, prof[1][0], prof[1][1] + 0.02], [xR, prof[1][0], prof[1][1] + 0.02], { color: '#dc2626', dash: [3, 3], width: 2.4 });
-          sc.addLine([xL, prof[2][0], prof[2][1] + 0.02], [xR, prof[2][0], prof[2][1] + 0.02], { color: '#2563eb', dash: [6, 4], width: 2.4 });
-          sc.addLine([xL, prof[3][0], prof[3][1] + 0.02], [xR, prof[3][0], prof[3][1] + 0.02], { color: '#dc2626', dash: [3, 3], width: 2.4 });
-
-          if (t > 0.6) {
-            sc.addLabel([0, 0, dz * 0.85], '上口袋 ↓', { color: '#0f766e', bg: 'rgba(204,251,241,0.94)', size: 12.5 });
-            sc.addLabel([0, 0, -dz * 0.95], '↑ 下口袋', { color: '#1d4ed8', bg: 'rgba(219,234,254,0.94)', size: 12.5 });
-          }
-          return;
-        }
-
-        if (step === 1) {
-          // Step 2 (Combined & Seamless!): 0..0.42 = 60° corner-to-midline fold; 0.42..1 = 4 equilateral triangles + tail tuck!
-          const B = [], A = [];
-          for (let k = 0; k <= 2; k++) B.push([x0 + (2 * k) * sW * invSqrt3, y0, 0]);
-          for (let k = 0; k <= 2; k++) A.push([x0 + (2 * k + 1) * sW * invSqrt3, y0 + sW, 0]);
-
-          if (t < 0.42) {
-            const u = easeInOut(t / 0.42);
-            const B0 = B[0], A0 = A[0], TL = [x0, y0 + sW, 0], BR = [x0 + sL, y0, 0], TR = [x0 + sL, y0 + sW, 0];
-            const axisU = V3.norm(V3.sub(A0, B0));
-            const leftFlap = [B0, A0, TL].map(p => {
-              const r = rotateAroundAxis(p, B0, axisU, -u * Math.PI * 0.985);
-              return [r[0], r[1], r[2] + 0.01 * u];
-            });
-            sc.addPoly([B0, BR, TR, A0], { doubleSided: true, frontColor: pal.back, backColor: pal.front });
-            sc.addPoly(leftFlap, { doubleSided: true, frontColor: pal.back, backColor: pal.front, zBias: 0.015 });
-            sc.addLine([x0, 0, 0.02], [x0 + sL, 0, 0.02], { color: '#059669', width: 2.0 });
-            sc.addLine([B0[0], B0[1], 0.03], [A0[0], A0[1], 0.03], { color: '#2563eb', dash: [6, 4], width: 2.6 });
-            const targetP = [x0 + sW * Math.sqrt(3) / 2, 0, 0.04];
-            sc.addPoint(targetP, { color: '#dc2626', r: 5.5, label: '對齊中線 (60°)' });
-            sc.addPoint(B0, { color: '#0f172a', r: 4.5, label: '壓住' });
-            if (u < 0.85) sc.addLine([TL[0], TL[1], 0.05], targetP, { color: '#ea580c', width: 2.5, arrow: true });
-            return;
-          }
-
-          const u = easeInOut((t - 0.42) / 0.58);
-          const tris = [
-            [B[0], B[1], A[0]], [A[0], B[1], A[1]],
-            [B[1], B[2], A[1]], [A[1], B[2], A[2]]
-          ];
-          const cols = ['#fbbf24', pal.back, shadeHex(pal.back, 0.9), '#fbbf24'];
-          const lbls = ['左插', '面 1', '面 2', '右插'];
-          const active = Math.min(3, Math.floor(u * 3.999));
-
-          tris.forEach((tri, i) => {
-            sc.addPoly(tri, {
-              doubleSided: true,
-              frontColor: i <= active ? cols[i] : '#cbd5e1',
-              backColor: pal.front,
-              stroke: 'rgba(15,23,42,0.58)',
-              lineWidth: 1.6
-            });
-            const c = V3.scale(V3.add(V3.add(tri[0], tri[1]), tri[2]), 1 / 3);
-            sc.addLabel([c[0], c[1], 0.03], lbls[i], {
-              color: (i === 1 || i === 2) ? '#ffffff' : '#78350f',
-              bg: (i === 1 || i === 2) ? 'rgba(15,23,42,0.58)' : 'rgba(254,243,199,0.94)',
-              size: 12
-            });
-          });
-
-          const tail = [B[2], [x0 + sL, y0, 0], [x0 + sL, y0 + sW, 0], A[2]];
-          const tailT = easeInOut(Math.max(0, (u - 0.65) / 0.35));
-          const uTail = V3.norm(V3.sub(A[2], B[2]));
-          const foldedTail = tail.map(p => rotateAroundAxis(p, B[2], uTail, -tailT * Math.PI * 0.98));
-          sc.addPoly(foldedTail, { doubleSided: true, frontColor: '#94a3b8', backColor: pal.front, zBias: -0.01 });
-
-          [[A[0], B[1]], [B[1], A[1]], [A[1], B[2]]].forEach((c, idx) => {
-            if (idx <= active) sc.addLine([c[0][0], c[0][1], 0.03], [c[1][0], c[1][1], 0.03], { color: '#2563eb', dash: [6, 4], width: 2.6 });
-          });
-          sc.addLine([A[0][0], A[0][1], 0.04], [A[1][0], A[1][1], 0.04], { color: '#059669', width: 3.4 });
-          sc.addLine([B[1][0], B[1][1], 0.04], [B[2][0], B[2][1], 0.04], { color: '#2563eb', width: 3.4 });
-          return;
-        }
-
-        if (step === 2) {
-          // Step 3: Pre-fold single 4-triangle arch piece (× 4 pieces)
-          const a = 1.45;
-          const hTri = a * Math.sqrt(3) / 2;
-          const cx = -a * 1.15, cy = -hTri * 0.5;
-          const B0 = [cx, cy, 0], B1 = [cx + a, cy, 0], A0 = [cx + a * 0.5, cy + hTri, 0];
-          const A1 = [cx + a * 1.5, cy + hTri, 0], B2 = [cx + a * 2.0, cy, 0], A2 = [cx + a * 2.5, cy + hTri, 0];
-
-          const foldRad = t * Math.acos(1 / 3);
-          const uLeft = V3.norm(V3.sub(B1, A0));
-          const pB0 = rotateAroundAxis(B0, A0, uLeft, -foldRad);
-          const uMid = V3.norm(V3.sub(B1, A1));
-          const rMid = p => rotateAroundAxis(p, A1, uMid, foldRad);
-          const pB2 = rMid(B2), qA2 = rMid(A2);
-          const uRight = V3.norm(V3.sub(pB2, A1));
-          const pA2 = rotateAroundAxis(qA2, A1, uRight, foldRad);
-
-          const allPts = [pB0, B1, A0, A1, pB2, pA2];
-          const ctr = V3.scale(allPts.reduce((acc, v) => V3.add(acc, v), [0, 0, 0]), 1 / allPts.length);
-          const C = p => V3.sub(p, ctr);
-
-          sc.addPoly([C(pB0), C(B1), C(A0)], { doubleSided: true, frontColor: '#fef3c7', backColor: '#f59e0b', stroke: '#b45309', lineWidth: 1.7 });
-          sc.addPoly([C(A0), C(B1), C(A1)], { doubleSided: true, frontColor: pal.front, backColor: pal.back, stroke: 'rgba(15,23,42,0.65)', lineWidth: 1.8 });
-          sc.addPoly([C(B1), C(pB2), C(A1)], { doubleSided: true, frontColor: pal.front, backColor: shadeHex(pal.back, 0.9), stroke: 'rgba(15,23,42,0.65)', lineWidth: 1.8 });
-          sc.addPoly([C(A1), C(pB2), C(pA2)], { doubleSided: true, frontColor: '#fef3c7', backColor: '#f59e0b', stroke: '#b45309', lineWidth: 1.7 });
-          sc.addLabel([0, -1.15, 0], `同向內折成拱片（共摺 4 張・夾角 ${(180 - foldRad * 180 / Math.PI).toFixed(0)}°）`, { color: '#0f766e' });
-          return;
-        }
-
-        // Step 4: 4-Piece Cyclic Interlocking -> Finished Regular Octahedron!
-        const R = 1.48;
-        const N = [0, 0, R], S = [0, 0, -R];
-        const E = [[R, 0, 0], [0, R, 0], [-R, 0, 0], [0, -R, 0]];
-
-        for (let k = 0; k < 4; k++) {
-          const col = OCT_PIECE_COLORS[k];
-          const ePrev = E[(k + 3) % 4];
-          const eCur  = E[k];
-          const eNext = E[(k + 1) % 4];
-          const eOpp  = E[(k + 2) % 4];
-
-          const dir = V3.norm(V3.add(eCur, eNext));
-          const start = k * 0.16;
-          const localT = easeInOut(Math.max(0, Math.min(1, (t - start) / 0.42)));
-          const offset = V3.scale(dir, (1 - localT) * 1.45);
-          const alpha = Math.min(1, localT * 2.2 + 0.15);
-          const O = p => V3.add(p, offset);
-
-          sc.addPoly([O(N), O(eCur), O(eNext)], {
-            doubleSided: true, frontColor: col.main, backColor: col.light, alpha,
-            stroke: 'rgba(15,23,42,0.72)', lineWidth: 1.8
-          });
-          sc.addPoly([O(S), O(eNext), O(eCur)], {
-            doubleSided: true, frontColor: shadeHex(col.main, 0.9), backColor: col.light, alpha,
-            stroke: 'rgba(15,23,42,0.72)', lineWidth: 1.8
-          });
-
-          if (localT < 0.94) {
-            const shrinkTri = (tri) => {
-              const c = V3.scale(V3.add(V3.add(tri[0], tri[1]), tri[2]), 1 / 3);
-              return tri.map(p => V3.add(c, V3.scale(V3.sub(p, c), 0.88)));
-            };
-            sc.addPoly(shrinkTri([O(N), O(ePrev), O(eCur)]), {
-              doubleSided: true, frontColor: col.light, backColor: col.main, alpha: alpha * 0.78,
-              stroke: col.main, lineWidth: 1.3
-            });
-            sc.addPoly(shrinkTri([O(S), O(eOpp), O(eNext)]), {
-              doubleSided: true, frontColor: col.light, backColor: col.main, alpha: alpha * 0.78,
-              stroke: col.main, lineWidth: 1.3
-            });
-          }
-        }
-
-        if (t > 0.95) {
-          [N, S, ...E].forEach((v, idx) => {
-            sc.addPoint(v, { color: '#0f172a', r: 5.2, label: `V${idx + 1}` });
-          });
+          sc.addLabel([0, -1.65, 0.05], state.netType === 'belt' ? '展開圖 A：經典斜帶型（8 面・7 摺線・5 黏貼瓣）' : '展開圖 B：對稱蝶翼型（8 面・7 摺線・5 黏貼瓣）', { color: '#0f766e' });
+        } else if (step === 1) {
+          sc.addLabel([0, -1.45, 0], `相鄰兩面二面角：${(180 - foldRad * 180 / Math.PI).toFixed(1)}°（合體目標 109.5°）`, { color: '#0f766e', zBias: 1.5 });
+        } else if (step === 2 && t > 0.8) {
+          // Deduplicate the 6 vertices of the closed octahedron and display V1..V6!
+          const uniq = [];
+          allNodes.forEach(nd => nd.pts.forEach(p => {
+            const cp = C(p);
+            if (!uniq.some(u => V3.len(V3.sub(u, cp)) < 0.12)) uniq.push(cp);
+          }));
+          uniq.forEach((v, i) => sc.addPoint(v, { color: '#0f172a', r: 5.2, label: `V${i + 1}` }));
         }
       }
 
@@ -1291,7 +1310,7 @@
 
         const sLbl = document.getElementById('sliderLabel');
         if (state.phase === 'fold') {
-          sLbl.textContent = state.stepIdx === 3 ? '四片組裝進度' : '翻摺進度';
+          sLbl.textContent = state.stepIdx === 1 ? '展開圖摺合進度' : (state.stepIdx === 2 ? '邊瓣封口進度' : '摺痕預覽');
         } else if (state.theoryTab === 0) {
           sLbl.textContent = state.dualMode === 'morph' ? '正六→正八變形' : '立方體外展透視';
         } else if (state.theoryTab === 1) {
@@ -1302,15 +1321,25 @@
 
         const left = document.getElementById('stageBarLeft');
         if (state.phase === 'fold') {
-          left.innerHTML = `<div class="stage-steps-row">${OCT_STEPS.map((s, i) =>
-            `<button class="stage-btn ${i === state.stepIdx ? 'active' : ''}" data-step="${i}">${s.short}</button>`
-          ).join('')}</div>`;
+          left.innerHTML = `
+            <div class="net-tabs">
+              <button class="net-btn ${state.netType === 'belt' ? 'active' : ''}" data-net="belt">📐 展開圖 A：斜帶型</button>
+              <button class="net-btn ${state.netType === 'butterfly' ? 'active' : ''}" data-net="butterfly">🦋 展開圖 B：蝶翼型</button>
+            </div>
+            <div class="stage-steps-row">${OCT_STEPS.map((s, i) =>
+              `<button class="stage-btn ${i === state.stepIdx ? 'active' : ''}" data-step="${i}">${s.short}</button>`
+            ).join('')}</div>`;
+          left.querySelectorAll('[data-net]').forEach(b => b.addEventListener('click', () => {
+            state.netType = b.dataset.net;
+            if (state.stepIdx === 1) { state.t = 0; state.playing = true; }
+            playPaperRustle(); renderChrome();
+          }));
           left.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
             state.stepIdx = Number(b.dataset.step);
             state.t = 0; state.playing = true; state.moviePlaying = false;
             applyStepCamera(); playPaperRustle(); renderChrome();
           }));
-          document.getElementById('hudStatus').textContent = `正八面體｜步驟 ${state.stepIdx + 1} / ${OCT_STEPS.length}`;
+          document.getElementById('hudStatus').textContent = `正八面體展開圖｜步驟 ${state.stepIdx + 1} / ${OCT_STEPS.length}`;
           document.getElementById('bannerHint').textContent = OCT_STEPS[state.stepIdx].title;
           document.getElementById('bannerMeta').textContent = '滑鼠拖曳旋轉 3D・滾輪縮放';
           document.getElementById('canvasLegend').style.display = 'flex';
@@ -1346,17 +1375,17 @@
           const cur = OCT_STEPS[state.stepIdx];
           panel.innerHTML = `
             <div>
-              <span class="step-kicker">極簡 4 步・免膠純平面正八面體</span>
+              <span class="step-kicker">單張展開圖・極簡 3 步立體摺起</span>
               <h2 class="step-title">${cur.title}</h2>
             </div>
             <div class="mantra-pill">✨ 口訣：${cur.mantra}</div>
             <p class="step-desc">${cur.desc}</p>
             <div class="tip-box">
-              <strong>💡 小提醒</strong>
+              <strong>💡 教學亮點</strong>
               ${cur.tip}
             </div>
             <div class="ctrl-section">
-              <div class="ctrl-title">🎨 單片摺紙示範配色（和紙護眼色）</div>
+              <div class="ctrl-title">🎨 展開圖紙面配色（和紙護眼色）</div>
               <div class="swatch-row">
                 ${WASHI_PALETTES.map((p, idx) =>
                   `<button class="swatch ${idx === state.paletteIdx ? 'active' : ''}" style="background:${p.back}" title="${p.name}" data-pal="${idx}"></button>`
@@ -1366,9 +1395,9 @@
             <div class="ctrl-section">
               <div class="ctrl-title">📦 本單元成品規格（與 UNIT 05 同邊長！）</div>
               <div class="stat-grid">
-                <div class="stat-box"><div class="num">4 張</div><div class="lbl">15cm 色紙</div></div>
+                <div class="stat-box"><div class="num">1 張</div><div class="lbl">A4 展開底圖</div></div>
                 <div class="stat-box"><div class="num">4.33 cm</div><div class="lbl">同正四邊長</div></div>
-                <div class="stat-box"><div class="num">8 面</div><div class="lbl">純平正△</div></div>
+                <div class="stat-box"><div class="num">11 種</div><div class="lbl">正八展開圖</div></div>
               </div>
             </div>
             <div class="step-nav">
